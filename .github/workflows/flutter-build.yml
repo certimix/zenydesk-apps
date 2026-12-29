@@ -587,7 +587,8 @@ jobs:
             ./SignOutput/rustdesk-*.exe
 
   build-rustdesk-ios:
-    if: ${{ inputs.upload-artifact }}
+    # Upload/Publish IPA steps are commented out below; skip to avoid starving macOS hosted runner slots
+    if: ${{ false }}
     name: build zenydesk ios ipa
     runs-on: ${{ matrix.job.os }}
     needs: [generate-bridge]
@@ -719,6 +720,7 @@ jobs:
     needs: [generate-bridge]
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         job:
           - {
@@ -730,7 +732,7 @@ jobs:
             }
           - {
               target: aarch64-apple-darwin,
-              os: macos-latest,
+              os: macos-15,
               # extra-build-args: "--disable-flutter-texture-render", # disable this for mac, because we see a lot of users reporting flickering both on arm and x64, and we can not confirm if texture rendering has better performance if htere is no vram, https://github.com/rustdesk/rustdesk/issues/6296
               extra-build-args: "--screencapturekit",
               arch: aarch64,
@@ -998,7 +1000,33 @@ jobs:
     runs-on: ubuntu-latest
     if: always() && !cancelled() && inputs.upload-artifact
     steps:
+      - name: Check available unsigned artifacts
+        id: check_unsigned
+        uses: actions/github-script@d746ffe35508b1917358783b479e04febd2b8f71 # v9.0.0
+        with:
+          script: |
+            const names = new Set();
+            try {
+              const res = await github.rest.actions.listWorkflowRunArtifacts({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                run_id: context.runId,
+                per_page: 100,
+              });
+              for (const a of (res.data.artifacts || [])) {
+                if (!a.expired) names.add(a.name);
+              }
+            } catch (err) {
+              core.warning(`Could not list artifacts, falling back to attempt all: ${err.message}`);
+              ['rustdesk-unsigned-macos-x86_64', 'rustdesk-unsigned-macos-aarch64', 'rustdesk-unsigned-windows-x86_64', 'rustdesk-unsigned-windows-aarch64'].forEach(n => names.add(n));
+            }
+            core.setOutput('macos_x64', names.has('rustdesk-unsigned-macos-x86_64') ? 'true' : 'false');
+            core.setOutput('macos_arm64', names.has('rustdesk-unsigned-macos-aarch64') ? 'true' : 'false');
+            core.setOutput('win_x64', names.has('rustdesk-unsigned-windows-x86_64') ? 'true' : 'false');
+            core.setOutput('win_arm64', names.has('rustdesk-unsigned-windows-aarch64') ? 'true' : 'false');
+
       - name: Download artifacts
+        if: steps.check_unsigned.outputs.macos_x64 == 'true'
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         continue-on-error: true
         with:
@@ -1006,6 +1034,7 @@ jobs:
           path: ./
 
       - name: Download Artifacts
+        if: steps.check_unsigned.outputs.macos_arm64 == 'true'
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         continue-on-error: true
         with:
@@ -1013,6 +1042,7 @@ jobs:
           path: ./
 
       - name: Download Artifacts
+        if: steps.check_unsigned.outputs.win_x64 == 'true'
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         continue-on-error: true
         with:
@@ -1020,6 +1050,7 @@ jobs:
           path: ./windows-x86_64/
 
       - name: Download Artifacts
+        if: steps.check_unsigned.outputs.win_arm64 == 'true'
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         continue-on-error: true
         with:

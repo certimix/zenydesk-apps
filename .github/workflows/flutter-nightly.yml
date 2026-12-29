@@ -2,8 +2,8 @@ name: ZenyDesk Nightly Build
 
 on:
   schedule:
-    # schedule build every night
-    - cron: "0 0 * * *"
+    # schedule build every night (off-peak to avoid 00:00 UTC runner congestion)
+    - cron: "37 3 * * *"
   workflow_dispatch:
 
 jobs:
