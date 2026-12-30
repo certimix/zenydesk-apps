@@ -2240,6 +2240,21 @@ jobs:
           echo "Modified vcpkg.json for armv7 build:"
           grep -A 2 -B 2 '"baseline"' vcpkg.json
 
+      - name: Set 12GB swap and register ARMv7 binfmt (QEMU)
+        if: matrix.job.arch == 'armv7'
+        run: |
+          if [ ! -f /swapfile_armv7 ]; then
+            sudo fallocate -l 12G /swapfile_armv7
+            sudo chmod 600 /swapfile_armv7
+            sudo mkswap /swapfile_armv7
+            sudo swapon /swapfile_armv7
+          fi
+          sudo apt-get update -q -y
+          sudo apt-get -qq install -y qemu qemu-user-static
+          docker run --privileged --rm tonistiigi/binfmt --uninstall qemu-arm || true
+          docker run --privileged --rm tonistiigi/binfmt --install arm
+          cat /proc/sys/fs/binfmt_misc/qemu-arm || true
+
       - name: Free Space
         run: |
           df -h
