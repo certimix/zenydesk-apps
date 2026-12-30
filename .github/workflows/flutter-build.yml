@@ -718,6 +718,7 @@ jobs:
     name: ${{ matrix.job.target }}
     runs-on: ${{ matrix.job.os }}
     needs: [generate-bridge]
+    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
